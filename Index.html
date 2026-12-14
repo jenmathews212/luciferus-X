@@ -1,0 +1,120 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#080812">
+<title>LUCIFERUS X</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#080812;color:#eee;font-family:Arial,sans-serif;padding:20px}
+header{text-align:center;padding:24px;background:#121225;border:1px solid #39305d;border-radius:15px}
+h1{color:#a77aff;letter-spacing:3px;margin:0}
+.status{color:#70ed9a}
+.panel{background:#161525;border:1px solid #514477;border-radius:15px;padding:20px;margin-top:18px}
+#output{white-space:pre-wrap;line-height:1.65;overflow-wrap:anywhere;min-height:100px}
+textarea{width:100%;min-height:100px;padding:14px;background:#080812;color:white;border:1px solid #514477;border-radius:9px;font-size:16px}
+button{width:100%;padding:15px;background:#713cff;color:white;border:0;border-radius:9px;font-size:17px;font-weight:bold;margin-top:10px}
+button:disabled{opacity:.5}
+small{color:#aaa}
+</style>
+</head>
+<body>
+<header>
+<h1>LUCIFERUS X</h1>
+<p>Independent AI Platform</p>
+<small class="status">● ONLINE</small>
+</header>
+
+<div class="panel">
+<h2>System Overview</h2>
+<p>AI Engine: <strong id="core">CONNECTING...</strong></p>
+<p>Conversation Memory: <strong>ACTIVE</strong></p>
+</div>
+
+<div class="panel">
+<h2>Command Center</h2>
+<textarea id="command" placeholder="Ask LUCIFERUS anything..."></textarea>
+<button id="send" onclick="run()">SEND MESSAGE</button>
+<button onclick="clearChat()" style="background:#39334d">NEW CONVERSATION</button>
+</div>
+
+<div class="panel">
+<h2>System Response</h2>
+<div id="output">LUCIFERUS X initialized. Awaiting your command.</div>
+</div>
+
+<script>
+const output=document.getElementById("output");
+const input=document.getElementById("command");
+const send=document.getElementById("send");
+
+let messages=[];
+
+function display(text){
+output.textContent=text;
+}
+
+async function checkStatus(){
+try{
+const r=await fetch("/api/status");
+const d=await r.json();
+document.getElementById("core").textContent=d.engine;
+}catch(e){
+document.getElementById("core").textContent="OFFLINE";
+}
+}
+
+async function run(){
+const message=input.value.trim();
+if(!message||send.disabled)return;
+
+messages.push({role:"user",content:message});
+input.value="";
+send.disabled=true;
+display("You: "+message+"\n\nLUCIFERUS is thinking...");
+
+try{
+const r=await fetch("/api/chat",{
+method:"POST",
+headers:{"Content-Type":"application/json"},
+body:JSON.stringify({messages})
+});
+
+const d=await r.json();
+
+if(!r.ok||!d.reply){
+throw new Error(d.error||"No response returned.");
+}
+
+messages.push({role:"assistant",content:d.reply});
+
+display(messages.map(m=>
+(m.role==="user"?"YOU:\n":"LUCIFERUS X:\n")+m.content
+).join("\n\n--------------------\n\n"));
+
+}catch(e){
+messages.pop();
+display("Connection error: "+e.message);
+}
+send.disabled=false;
+}
+
+function clearChat(){
+messages=[];
+display("New conversation started.");
+input.value="";
+}
+
+input.addEventListener("keydown",e=>{
+if(e.key==="Enter"&&!e.shiftKey){
+e.preventDefault();
+run();
+}
+});
+
+checkStatus();
+</script>
+</body>
+</html>
