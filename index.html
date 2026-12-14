@@ -1,0 +1,449 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#080812">
+<title>LUCIFERUS X</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#080812;color:#eee;font-family:Arial,sans-serif}
+header{padding:22px;background:#121225;border-bottom:1px solid #743cff}
+h1{color:#a77aff;letter-spacing:3px;margin:0}
+main{padding:16px;max-width:900px;margin:auto}
+.panel{background:#151528;border:1px solid #39305d;border-radius:14px;padding:18px;margin:16px 0}
+h2{color:#bd9aff;margin-top:0}
+small,.muted{color:#aaa}
+input,textarea{width:100%;padding:14px;border-radius:9px;background:#090916;color:white;border:1px solid #514078;font-size:16px}
+textarea{min-height:100px;resize:vertical}
+button{background:#713cff;color:white;border:0;border-radius:9px;padding:13px 17px;font-size:14px;font-weight:bold;cursor:pointer;margin-top:10px}
+button:disabled{opacity:.5}
+.secondary{background:#343044}
+.green{background:#276749}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#090916;color:#d7c8ff;padding:14px;border-radius:9px;min-height:50px;font-size:13px}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.row button{flex:1}
+.status{color:#bda1ff;font-weight:bold}
+.item{padding:12px;margin:8px 0;background:#20202b;border-radius:8px}
+footer{text-align:center;color:#777;padding:25px;font-size:12px}
+</style>
+</head>
+<body>
+<header>
+<h1>LUCIFERUS X</h1>
+<small>Independent AI Platform • Self-Upgrade System</small>
+</header>
+
+<main>
+
+<section class="panel">
+<h2>System Overview</h2>
+<p>Core: <strong id="core-status">Loading...</strong></p>
+<p>AI Connection: <strong id="ai-status">Checking...</strong></p>
+<p>Memory: <strong>LOCAL STORAGE</strong></p>
+<p>Upgrade Engine: <strong>PLANNING MODULE</strong></p>
+<button class="secondary" id="refresh-status">REFRESH STATUS</button>
+</section>
+
+<section class="panel">
+<h2>Command Center</h2>
+<input id="command" placeholder="Enter a command or type help...">
+<button id="execute">EXECUTE COMMAND</button>
+<pre id="command-output">Initializing LUCIFERUS X...</pre>
+</section>
+
+<section class="panel">
+<h2>AI Conversation</h2>
+<textarea id="chat-input" placeholder="Talk to LUCIFERUS X..."></textarea>
+<button id="chat-send">SEND MESSAGE</button>
+<div id="chat-status" class="status">Ready.</div>
+<div id="chat-history"></div>
+</section>
+
+<section class="panel">
+<h2>Self-Upgrade Engine</h2>
+<p class="muted">Analyze weaknesses and design improvements to intelligence, memory, model training, and creative capabilities.</p>
+<textarea id="upgrade-goal" placeholder="Example: Design an automated system that creates training datasets, fine-tunes specialized models, evaluates improvements, and deploys approved versions."></textarea>
+<button id="upgrade-start">ANALYZE & CREATE UPGRADE PLAN</button>
+<div id="upgrade-message" class="status">Waiting for an upgrade objective.</div>
+<pre id="upgrade-results">No upgrade plan generated yet.</pre>
+</section>
+
+<section class="panel">
+<h2>Upgrade Vault</h2>
+<p class="muted">Save proposed plans and record approval before implementation.</p>
+<div class="row">
+<button id="save-upgrade">SAVE CURRENT PLAN</button>
+<button id="approve-upgrade" class="green">RECORD APPROVAL</button>
+</div>
+<div id="vault-status" class="status">Vault ready.</div>
+<div id="version-list"></div>
+</section>
+
+<section class="panel">
+<h2>Local Memory</h2>
+<p class="muted">Stored in this browser on this device.</p>
+<div id="memory-list"></div>
+<button class="secondary" id="refresh-memory">REFRESH MEMORY</button>
+</section>
+
+</main>
+
+<footer>LUCIFERUS X • Modular AI Development Platform</footer>
+
+<script src="./luciferus.js"></script>
+<script>
+(() => {
+"use strict";
+
+const $ = id => document.getElementById(id);
+const VAULT_KEY = "luciferus_x_upgrade_vault_v1";
+const CHAT_KEY = "luciferus_x_chat_v1";
+
+let currentPlan = null;
+let selectedVersion = null;
+let chatMessages = [];
+
+function readStorage(key) {
+  try {
+    const data = JSON.parse(localStorage.getItem(key) || "[]");
+    return Array.isArray(data) ? data : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeStorage(key, data) {
+  localStorage.setItem(key, JSON.stringify(data));
+}
+
+function renderChat() {
+  const history = $("chat-history");
+  history.replaceChildren();
+
+  chatMessages.forEach(message => {
+    const card = document.createElement("div");
+    card.className = "item";
+
+    const heading = document.createElement("strong");
+    heading.textContent =
+      message.role === "user" ? "YOU" : "LUCIFERUS X";
+
+    const content = document.createElement("p");
+    content.textContent = message.content;
+
+    card.append(heading, content);
+    history.append(card);
+  });
+}
+
+function loadChat() {
+  chatMessages = readStorage(CHAT_KEY).slice(-30);
+  renderChat();
+}
+
+async function refreshStatus() {
+  $("core-status").textContent =
+    window.LUCIFERUS ? "CONNECTED" : "NOT CONNECTED";
+
+  try {
+    const response = await fetch("/api/status");
+    const data = await response.json();
+
+    $("ai-status").textContent =
+      data.engine || data.status || "UNKNOWN";
+  } catch {
+    $("ai-status").textContent = "UNAVAILABLE";
+  }
+}
+
+function runCommand() {
+  const command = $("command").value.trim();
+  if (!command) return;
+
+  if (!window.LUCIFERUS ||
+      typeof window.LUCIFERUS.execute !== "function") {
+    $("command-output").textContent =
+      "Local core engine unavailable.";
+    return;
+  }
+
+  try {
+    const result = window.LUCIFERUS.execute(command);
+
+    if (result === "__CLEAR__") {
+      $("command-output").textContent = "Screen cleared.";
+    } else {
+      $("command-output").textContent +=
+        "\n\n> " + command + "\n" + String(result);
+    }
+  } catch(error) {
+    $("command-output").textContent = error.message;
+  }
+
+  $("command").value = "";
+  refreshMemory();
+}
+
+async function callAI(messages) {
+  const response = await fetch("/api/chat", {
+    method: "POST",
+    headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({messages})
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.error || "AI request failed.");
+  }
+
+  const reply = data.reply || data.response ||
+    data.result?.response;
+
+  if (typeof reply !== "string" || !reply.trim()) {
+    throw new Error("AI returned no response.");
+  }
+
+  return reply;
+}
+
+async function sendChat() {
+  const text = $("chat-input").value.trim();
+  if (!text) return;
+
+  $("chat-input").value = "";
+  chatMessages.push({role:"user",content:text});
+  chatMessages = chatMessages.slice(-30);
+  renderChat();
+  writeStorage(CHAT_KEY,chatMessages);
+
+  $("chat-send").disabled = true;
+  $("chat-status").textContent = "LUCIFERUS is thinking...";
+
+  try {
+    const reply = await callAI(chatMessages);
+
+    chatMessages.push({
+      role:"assistant",
+      content:reply
+    });
+
+    chatMessages = chatMessages.slice(-30);
+    writeStorage(CHAT_KEY,chatMessages);
+    renderChat();
+
+    $("chat-status").textContent = "Connected.";
+  } catch(error) {
+    $("chat-status").textContent =
+      "Connection error: " + error.message;
+  } finally {
+    $("chat-send").disabled = false;
+  }
+}
+
+async function createUpgradePlan() {
+  const goal = $("upgrade-goal").value.trim();
+
+  if (!goal) {
+    $("upgrade-message").textContent =
+      "Enter an upgrade objective.";
+    return;
+  }
+
+  $("upgrade-start").disabled = true;
+  $("upgrade-message").textContent =
+    "Analyzing upgrade objective...";
+  $("upgrade-results").textContent =
+    "Generating engineering plan...";
+
+  const prompt =
+    "You are the LUCIFERUS X engineering and self-improvement planner. " +
+    "Create a detailed and realistic engineering plan for this objective: " +
+    goal +
+    ". Include architecture, implementation steps, compute requirements, " +
+    "training data, model evaluation, risks, estimated costs, security, " +
+    "and rollback strategy. Clearly separate existing capabilities from " +
+    "proposed capabilities. Never claim you have modified code, trained " +
+    "models, or deployed anything. Require human approval for changes, " +
+    "training expenditure, and deployment.";
+
+  try {
+    const reply = await callAI([
+      {role:"user",content:prompt}
+    ]);
+
+    currentPlan = {
+      goal,
+      result:reply,
+      created:new Date().toISOString()
+    };
+
+    $("upgrade-results").textContent = reply;
+    $("upgrade-message").textContent =
+      "PLAN CREATED — REVIEW REQUIRED";
+  } catch(error) {
+    currentPlan = null;
+    $("upgrade-message").textContent =
+      "Planning error.";
+    $("upgrade-results").textContent = error.message;
+  } finally {
+    $("upgrade-start").disabled = false;
+  }
+}
+
+function renderVault() {
+  const items = readStorage(VAULT_KEY);
+  const list = $("version-list");
+  list.replaceChildren();
+
+  if (!items.length) {
+    list.textContent = "No saved upgrade plans.";
+    return;
+  }
+
+  items.forEach(item => {
+    const card = document.createElement("div");
+    card.className = "item";
+
+    const heading = document.createElement("strong");
+    heading.textContent = item.version + " • " + item.status;
+
+    const date = document.createElement("p");
+    date.textContent =
+      new Date(item.created).toLocaleString();
+
+    const view = document.createElement("button");
+    view.className = "secondary";
+    view.textContent = "VIEW PLAN";
+
+    view.addEventListener("click", () => {
+      selectedVersion = item.id;
+      $("upgrade-results").textContent =
+        item.goal + "\n\n" + item.plan;
+      $("vault-status").textContent =
+        "Viewing " + item.version;
+    });
+
+    card.append(heading,date,view);
+    list.append(card);
+  });
+}
+
+function saveUpgrade() {
+  if (!currentPlan) {
+    $("vault-status").textContent =
+      "Generate a plan first.";
+    return;
+  }
+
+  const items = readStorage(VAULT_KEY);
+
+  const item = {
+    id: Date.now().toString(),
+    version: "PLAN-" +
+      String(items.length + 1).padStart(3,"0"),
+    status: "PROPOSED",
+    created: new Date().toISOString(),
+    goal: currentPlan.goal,
+    plan: currentPlan.result,
+    approved: null
+  };
+
+  items.unshift(item);
+  writeStorage(VAULT_KEY,items.slice(0,50));
+
+  selectedVersion = item.id;
+
+  $("vault-status").textContent = "Plan saved.";
+  renderVault();
+}
+
+function approveUpgrade() {
+  if (!selectedVersion) {
+    $("vault-status").textContent =
+      "Save or select a plan first.";
+    return;
+  }
+
+  const items = readStorage(VAULT_KEY);
+  const item = items.find(x => x.id === selectedVersion);
+
+  if (!item) {
+    $("vault-status").textContent = "Plan not found.";
+    return;
+  }
+
+  item.status = "APPROVED FOR IMPLEMENTATION";
+  item.approved = new Date().toISOString();
+
+  writeStorage(VAULT_KEY,items);
+
+  $("vault-status").textContent =
+    "Approval recorded. No code or model has been changed.";
+
+  renderVault();
+}
+
+function refreshMemory() {
+  const list = $("memory-list");
+  list.replaceChildren();
+
+  if (!window.LUCIFERUS_MEMORY ||
+      typeof window.LUCIFERUS_MEMORY.recall !== "function") {
+    list.textContent =
+      "Memory module unavailable or not exposed by luciferus.js.";
+    return;
+  }
+
+  try {
+    const memories = window.LUCIFERUS_MEMORY.recall();
+
+    if (!Array.isArray(memories) || !memories.length) {
+      list.textContent = "No local memories saved.";
+      return;
+    }
+
+    memories.slice().reverse().forEach(item => {
+      const card = document.createElement("div");
+      card.className = "item";
+      card.textContent =
+        typeof item === "string"
+          ? item
+          : item.content || JSON.stringify(item);
+      list.append(card);
+    });
+  } catch(error) {
+    list.textContent = "Memory error: " + error.message;
+  }
+}
+
+$("execute").addEventListener("click",runCommand);
+$("command").addEventListener("keydown",event => {
+  if (event.key === "Enter") runCommand();
+});
+
+$("chat-send").addEventListener("click",sendChat);
+$("chat-input").addEventListener("keydown",event => {
+  if (event.key === "Enter" && !event.shiftKey) {
+    event.preventDefault();
+    sendChat();
+  }
+});
+
+$("upgrade-start").addEventListener("click",createUpgradePlan);
+$("save-upgrade").addEventListener("click",saveUpgrade);
+$("approve-upgrade").addEventListener("click",approveUpgrade);
+$("refresh-memory").addEventListener("click",refreshMemory);
+$("refresh-status").addEventListener("click",refreshStatus);
+
+loadChat();
+renderVault();
+refreshMemory();
+refreshStatus();
+
+})();
+</script>
+</body>
+</html>
