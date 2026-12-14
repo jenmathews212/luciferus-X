@@ -1,0 +1,47 @@
+services:
+  database:
+    image: postgres:17
+    container_name: luciferus-database
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: luciferus
+      POSTGRES_USER: luciferus
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - luciferus_database:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U luciferus -d luciferus"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: luciferus-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - luciferus_redis:/data
+
+  gpu-engine:
+    build:
+      context: ./gpu-engine
+      dockerfile: Dockerfile
+    container_name: luciferus-gpu-engine
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://luciferus:${POSTGRES_PASSWORD}@database:5432/luciferus
+      COMFYUI_URL: ${COMFYUI_URL:?Set COMFYUI_URL in .env}
+      API_KEY: ${LUCIFERUS_API_KEY:?Set LUCIFERUS_API_KEY in .env}
+      REDIS_URL: redis://redis:6379/0
+    ports:
+      - "8000:8000"
+    depends_on:
+      database:
+        condition: service_healthy
+      redis:
+        condition: service_started
+
+volumes:
+  luciferus_database:
+  luciferus_redis:
