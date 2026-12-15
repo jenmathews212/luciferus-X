@@ -277,20 +277,28 @@ async function generateImage() {
       body: JSON.stringify({prompt})
     });
 
-    const data = await response.json();
-
     if (!response.ok) {
-      throw new Error(data.error || "Image generation failed.");
+      let message = "Image generation failed.";
+      try {
+        const errorData = await response.json();
+        message = errorData.error || errorData.detail || message;
+      } catch {}
+      throw new Error(message);
     }
 
-    if (!data.image || typeof data.image !== "string") {
-      throw new Error("The image engine returned no usable image.");
+    const imageBlob = await response.blob();
+    if (!imageBlob.type.startsWith("image/") || imageBlob.size === 0) {
+      throw new Error("The image provider returned no usable image.");
     }
 
-    const imageSource = data.image.startsWith("data:") ? data.image : "data:image/jpeg;base64," + data.image;
-    $("generated-image").src = imageSource;
+    if (currentImageUrl) URL.revokeObjectURL(currentImageUrl);
+    currentImageUrl = URL.createObjectURL(imageBlob);
+
+    $("generated-image").src = currentImageUrl;
     $("generated-image").style.display = "block";
-    $("download-image").href = imageSource;
+    $("download-image").href = currentImageUrl;
+    $("download-image").download = "luciferus-x-image." +
+      (imageBlob.type.includes("png") ? "png" : "jpg");
     $("download-image").style.display = "inline-block";
     $("image-status-message").textContent = "Image created successfully.";
   } catch(error) {
@@ -303,6 +311,7 @@ async function generateImage() {
 function clearImage() {
   $("image-prompt").value = "";
   $("generated-image").removeAttribute("src");
+  if (currentImageUrl) { URL.revokeObjectURL(currentImageUrl); currentImageUrl = null; }
   $("generated-image").style.display = "none";
   $("download-image").removeAttribute("href");
   $("download-image").style.display = "none";
