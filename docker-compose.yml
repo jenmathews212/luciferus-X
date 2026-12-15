@@ -28,7 +28,7 @@ services:
       LUCIFERUS_API_KEY: ${LUCIFERUS_API_KEY:?Set LUCIFERUS_API_KEY in .env}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-https://luciferus-x.jenmathews212.workers.dev}
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     depends_on:
       database:
         condition: service_healthy
