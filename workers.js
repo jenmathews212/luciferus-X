@@ -30,7 +30,7 @@ async function gpuRequest(request, env, path) {
   const url = new URL(path, env.GPU_ENGINE_URL);
 
   const headers = new Headers({
-    "X-API-Key": env.LUCIFERUS_API_KEY
+    "Authorization": `Bearer ${env.LUCIFERUS_API_KEY}`
   });
 
   if (request.method === "POST") {
