@@ -1,0 +1,29 @@
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# Node
+node_modules/
+
+# Logs and generated files
+*.log
+logs/
+generated/
+uploads/
+temp/
+.cache/
+
+# OS
+.DS_Store
+Thumbs.db
