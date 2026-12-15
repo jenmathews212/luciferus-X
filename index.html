@@ -170,8 +170,8 @@ async function refreshStatus() {
     const response = await fetch("/api/status");
     const data = await response.json();
 
-    $("ai-status").textContent = data.engine || "UNKNOWN";
-    $("image-status").textContent = data.image || "UNKNOWN";
+    $("ai-status").textContent = data.status === "online" ? "CONNECTED" : "UNAVAILABLE";
+    $("image-status").textContent = data.imageGeneration || "UNKNOWN";
   } catch {
     $("ai-status").textContent = "UNAVAILABLE";
     $("image-status").textContent = "UNAVAILABLE";
@@ -287,9 +287,10 @@ async function generateImage() {
       throw new Error("The image engine returned no usable image.");
     }
 
-    $("generated-image").src = data.image;
+    const imageSource = data.image.startsWith("data:") ? data.image : "data:image/jpeg;base64," + data.image;
+    $("generated-image").src = imageSource;
     $("generated-image").style.display = "block";
-    $("download-image").href = data.image;
+    $("download-image").href = imageSource;
     $("download-image").style.display = "inline-block";
     $("image-status-message").textContent = "Image created successfully.";
   } catch(error) {
@@ -485,7 +486,7 @@ $("approve-upgrade").addEventListener("click",approveUpgrade);
 $("refresh-memory").addEventListener("click",refreshMemory);
 $("refresh-status").addEventListener("click",refreshStatus);
 
-loadChat(); no
+loadChat();
 renderVault();
 refreshMemory();
 refreshStatus();
