@@ -12,9 +12,6 @@
     "run_worker_first": true,
     "not_found_handling": "none"
   },
-  "vars": {
-    "GPU_ENGINE_URL": "https://YOUR-GPU-ENGINE-DOMAIN"
-  },
   "observability": {
     "enabled": true
   }
