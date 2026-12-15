@@ -160,7 +160,7 @@ export default {
     }
 
     else {
-      response = json({ error: "Not found." }, 404);
+      response = env.ASSETS ? await env.ASSETS.fetch(request) : json({ error: "Not found." }, 404);
     }
 
     return cors(response);
